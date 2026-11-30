@@ -1,0 +1,6 @@
+{
+  // 지구본 라디오 — 화면 파일만 있는 앱이라 Cloudflare가 public 폴더를 그대로 내보내요
+  "name": "globe-radio",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./public" }
+}
