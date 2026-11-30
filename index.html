@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>지구본 라디오</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#05070f">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="지구본 라디오">
+<style>
+  :root{
+    --bg:#05070f; --ink:#e8ecf6; --dim:#8a93ab; --line:#1c2236;
+    --ocean1:#0f2a4a; --ocean2:#071528; --land:#25344f; --land-hi:#3a5078;
+    --pick:#ffb347; --card:#0d1222;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  header{padding:calc(14px + env(safe-area-inset-top)) 18px 4px;display:flex;align-items:center;justify-content:space-between;z-index:2}
+  #install{display:none;background:var(--pick);color:#1a1200;border:none;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
+  h1{font-size:18px;font-weight:700;letter-spacing:-.3px}
+  h1 span{color:var(--pick)}
+  .hint{font-size:12px;color:var(--dim)}
+  #stage{flex:1;position:relative;min-height:0}
+  #stars{position:absolute;inset:0}
+  svg#globe{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  svg#globe:active{cursor:grabbing}
+  .country{fill:var(--land);stroke:#0a1020;stroke-width:.5;transition:fill .2s}
+  .country:hover{fill:var(--land-hi)}
+  .country.sel{fill:var(--pick)}
+  .grat{fill:none;stroke:#ffffff10;stroke-width:.5}
+  #random{position:absolute;right:16px;top:8px;z-index:3;background:#ffffff12;color:var(--ink);
+    border:1px solid #ffffff25;border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
+  #random:active{transform:scale(.96)}
+  .zbtns{position:absolute;right:16px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:8px}
+  .zbtns button{width:40px;height:40px;border-radius:12px;background:#ffffff12;color:var(--ink);
+    border:1px solid #ffffff25;font-size:20px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+  .zbtns button:active{transform:scale(.94)}
+  .zbtns #zreset{font-size:15px}
+  #panel{background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;
+    max-height:42vh;display:flex;flex-direction:column;z-index:2}
+  #phead{padding:14px 18px 8px;display:flex;align-items:baseline;gap:8px}
+  #cname{font-size:17px;font-weight:700}
+  #ccount{font-size:12px;color:var(--dim)}
+  #list{overflow-y:auto;padding:0 10px 10px;-webkit-overflow-scrolling:touch}
+  .st{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:10px;cursor:pointer}
+  .st:hover{background:#ffffff08}
+  .st.on{background:#ffb34718}
+  .st img,.st .ph{width:34px;height:34px;border-radius:8px;flex:none;object-fit:cover;background:#1a2238;
+    display:flex;align-items:center;justify-content:center;font-size:16px}
+  .st .t{min-width:0;flex:1}
+  .st .n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st .g{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .st .eq{display:none;gap:2px;align-items:flex-end;height:14px}
+  .st.on .eq{display:flex}
+  .eq i{width:3px;background:var(--pick);animation:b 0.9s infinite ease-in-out}
+  .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
+  @keyframes b{0%,100%{height:3px}50%{height:14px}}
+  .empty{color:var(--dim);font-size:13px;padding:16px 10px;line-height:1.6}
+  #player{display:flex;align-items:center;gap:12px;padding:10px 18px calc(12px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);background:#0a0f1d}
+  #pbtn{width:42px;height:42px;border-radius:50%;border:none;background:var(--pick);color:#1a1200;font-size:16px;
+    flex:none;cursor:pointer}
+  #pbtn:disabled{background:#2a3149;color:var(--dim)}
+  #pinfo{min-width:0;flex:1}
+  #pname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #pstat{font-size:11px;color:var(--dim);margin-top:2px}
+  #vol{width:80px;accent-color:var(--pick)}
+  @media (min-width:900px){
+    body{flex-direction:row}
+    header{position:absolute;top:0;left:0}
+    #stage{height:100%}
+    #side{width:380px;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+    #panel{max-height:none;flex:1;border-radius:0;border-top:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>지구본 <span>라디오</span></h1>
+    <div class="hint">한 손가락으로 돌리고, 두 손가락으로 확대해 보세요</div>
+  </div>
+  <button id="install">📲 앱 설치</button>
+</header>
+<div id="stage">
+  <canvas id="stars"></canvas>
+  <svg id="globe"></svg>
+  <button id="random">🎲 아무 데나</button>
+  <div class="zbtns">
+    <button id="zin" aria-label="확대">＋</button>
+    <button id="zout" aria-label="축소">－</button>
+    <button id="zreset" aria-label="원래 크기">⟲</button>
+  </div>
+</div>
+<div id="side">
+  <div id="panel">
+    <div id="phead"><div id="cname">나라를 골라 주세요</div><div id="ccount"></div></div>
+    <div id="list"><div class="empty">지구본에서 나라를 누르면 그 나라에서 지금 방송 중인 라디오 목록이 나와요.<br>🎲 버튼을 누르면 아무 나라로 날아가서 바로 틀어 줍니다.</div></div>
+  </div>
+  <div id="player">
+    <button id="pbtn" disabled>▶</button>
+    <div id="pinfo"><div id="pname">재생 중인 방송 없음</div><div id="pstat">데이터: Radio Browser (radio-browser.info)</div></div>
+    <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="볼륨">
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script>
+// ISO 3166 숫자 코드 → 2글자 코드 (world-atlas 지도와 Radio Browser 연결용)
+const NUM2A2 = Object.fromEntries(("004AF 008AL 010AQ 012DZ 016AS 020AD 024AO 028AG 031AZ 032AR 036AU 040AT 044BS 048BH 050BD 051AM 052BB 056BE 060BM 064BT 068BO 070BA 072BW 076BR 084BZ 090SB 092VG 096BN 100BG 104MM 108BI 112BY 116KH 120CM 124CA 132CV 140CF 144LK 148TD 152CL 156CN 158TW 170CO 174KM 178CG 180CD 188CR 191HR 192CU 196CY 203CZ 204BJ 208DK 212DM 214DO 218EC 222SV 226GQ 231ET 232ER 233EE 238FK 242FJ 246FI 250FR 254GF 258PF 260TF 262DJ 266GA 268GE 270GM 275PS 276DE 288GH 296KI 300GR 304GL 308GD 320GT 324GN 328GY 332HT 340HN 344HK 348HU 352IS 356IN 360ID 364IR 368IQ 372IE 376IL 380IT 384CI 388JM 392JP 398KZ 400JO 404KE 408KP 410KR 414KW 417KG 418LA 422LB 426LS 428LV 430LR 434LY 438LI 440LT 442LU 450MG 454MW 458MY 462MV 466ML 470MT 478MR 480MU 484MX 492MC 496MN 498MD 499ME 504MA 508MZ 512OM 516NA 524NP 528NL 540NC 548VU 554NZ 558NI 562NE 566NG 578NO 586PK 591PA 598PG 600PY 604PE 608PH 616PL 620PT 624GW 626TL 630PR 634QA 642RO 643RU 646RW 682SA 686SN 688RS 694SL 702SG 703SK 704VN 705SI 706SO 710ZA 716ZW 724ES 728SS 729SD 732EH 740SR 748SZ 752SE 756CH 760SY 762TJ 764TH 768TG 776TO 780TT 784AE 788TN 792TR 795TM 800UG 804UA 807MK 818EG 826GB 834TZ 840US 854BF 858UY 860UZ 862VE 882WS 887YE 894ZM")
+  .split(" ").map(s => [s.slice(0,3), s.slice(3)]));
+const NAME2A2 = {"Kosovo":"XK","N. Cyprus":"CY","Somaliland":"SO"};
+const koName = (() => { try { const d = new Intl.DisplayNames(["ko"], {type:"region"}); return c => d.of(c) || c; } catch(e){ return c => c; } })();
+
+// Radio Browser 서버 (하나가 안 되면 다음 서버로)
+const SERVERS = ["https://de1.api.radio-browser.info","https://de2.api.radio-browser.info","https://fi1.api.radio-browser.info","https://nl1.api.radio-browser.info","https://all.api.radio-browser.info"];
+async function api(path){
+  for (const s of SERVERS){
+    try{ const r = await fetch(s + path); if (r.ok) return await r.json(); }catch(e){}
+  }
+  throw new Error("서버 연결 실패");
+}
+
+const svg = d3.select("#globe");
+const stage = document.getElementById("stage");
+let W, H, R;
+const proj = d3.geoOrthographic().clipAngle(90);
+const path = d3.geoPath(proj);
+const grat = d3.geoGraticule10();
+let countries = [], selected = null, spinning = true, lastTouch = 0, zoom = 1;
+const ZMIN = 0.8, ZMAX = 12;
+
+const defs = svg.append("defs");
+const grad = defs.append("radialGradient").attr("id","og").attr("cx","35%").attr("cy","30%");
+grad.append("stop").attr("offset","0%").attr("stop-color","var(--ocean1)");
+grad.append("stop").attr("offset","100%").attr("stop-color","var(--ocean2)");
+const glow = defs.append("radialGradient").attr("id","glow");
+glow.append("stop").attr("offset","85%").attr("stop-color","#4a8cff").attr("stop-opacity",.25);
+glow.append("stop").attr("offset","100%").attr("stop-color","#4a8cff").attr("stop-opacity",0);
+
+const gGlow = svg.append("circle").attr("fill","url(#glow)");
+const gOcean = svg.append("path").attr("fill","url(#og)");
+const gGrat = svg.append("path").attr("class","grat");
+const gLand = svg.append("g");
+
+function size(){
+  W = stage.clientWidth; H = stage.clientHeight; R = Math.min(W, H) * 0.42;
+  proj.translate([W/2, H/2 + 6]);
+  gGlow.attr("cx", W/2).attr("cy", H/2 + 6);
+  drawStars(); applyZoom();
+}
+function applyZoom(){
+  proj.scale(R * zoom);
+  gGlow.attr("r", R * zoom * 1.18);
+  render();
+  if (zoom > 2.2) loadHiRes();
+}
+function setZoom(z, animate){
+  z = Math.max(ZMIN, Math.min(ZMAX, z));
+  spinning = false; lastTouch = Date.now();
+  if (!animate){ zoom = z; applyZoom(); return; }
+  const ip = d3.interpolate(zoom, z);
+  d3.select(svg.node()).transition("zoom").duration(350).ease(d3.easeCubicOut)
+    .tween("z", () => t => { zoom = ip(t); applyZoom(); });
+}
+function render(){
+  gOcean.attr("d", path({type:"Sphere"}));
+  gGrat.attr("d", path(grat));
+  gLand.selectAll("path").attr("d", path);
+}
+
+function drawStars(){
+  const c = document.getElementById("stars"), x = c.getContext("2d"), dpr = devicePixelRatio || 1;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W+"px"; c.style.height = H+"px";
+  x.scale(dpr, dpr);
+  for (let i = 0; i < 160; i++){
+    x.fillStyle = `rgba(255,255,255,${Math.random()*0.6+0.1})`;
+    x.fillRect(Math.random()*W, Math.random()*H, Math.random()<.9?1:1.6, Math.random()<.9?1:1.6);
+  }
+}
+
+// 한 손가락: 돌리기 / 두 손가락: 확대·축소 / 마우스 휠: 확대·축소
+const el = svg.node();
+const ptrs = new Map();
+let moved = 0, pinch = null;
+const pdist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+
+el.addEventListener("pointerdown", e => {
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (ptrs.size === 1) moved = 0;
+  if (ptrs.size === 2){ pinch = {d: pdist(), z: zoom}; moved = 99; }
+  spinning = false; lastTouch = Date.now();
+  d3.select(el).interrupt("zoom");
+});
+addEventListener("pointermove", e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY; lastTouch = Date.now();
+  if (ptrs.size === 1){
+    moved += Math.abs(dx) + Math.abs(dy);
+    const r = proj.rotate(), k = 75 / proj.scale();
+    proj.rotate([r[0] + dx * k, Math.max(-85, Math.min(85, r[1] - dy * k))]);
+    render();
+  } else if (ptrs.size === 2 && pinch){
+    setZoom(pinch.z * pdist() / pinch.d);
+  }
+});
+const up = e => {
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+};
+addEventListener("pointerup", up);
+addEventListener("pointercancel", up);
+// 돌리거나 확대한 직후의 터치는 나라 선택으로 치지 않기
+el.addEventListener("click", e => { if (moved > 6){ e.stopPropagation(); e.preventDefault(); } }, true);
+el.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, {passive: false});
+// iOS 사파리에서 화면 전체가 확대되는 것 막기
+["gesturestart", "gesturechange"].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+
+document.getElementById("zin").onclick = () => setZoom(zoom * 1.6, true);
+document.getElementById("zout").onclick = () => setZoom(zoom / 1.6, true);
+document.getElementById("zreset").onclick = () => setZoom(1, true);
+
+// 손 안 대면 천천히 자전 (확대했을 땐 느리게)
+d3.timer(() => {
+  if (!spinning && Date.now() - lastTouch > 8000 && !selected && zoom < 1.5) spinning = true;
+  if (spinning){ const r = proj.rotate(); proj.rotate([r[0] + 0.12 / zoom, r[1]]); render(); }
+});
+
+function flyTo(f){
+  spinning = false; lastTouch = Date.now();
+  const [lon, lat] = d3.geoCentroid(f);
+  const from = proj.rotate(), to = [-lon, -lat * 0.8];
+  const ip = d3.interpolate(from, to);
+  d3.transition().duration(1100).ease(d3.easeCubicInOut)
+    .tween("rot", () => t => { proj.rotate(ip(t)); render(); });
+}
+
+function pick(f, autoplay){
+  selected = f;
+  gLand.selectAll("path").classed("sel", d => d.properties.a2 === f.properties.a2);
+  flyTo(f);
+  loadStations(f.properties.a2, autoplay);
+}
+
+// 지도 불러오기 (처음엔 가벼운 지도, 확대하면 더 자세한 지도로 교체)
+const ATLAS = "https://cdn.jsdelivr.net/npm/world-atlas@2/";
+function setCountries(w){
+  countries = topojson.feature(w, w.objects.countries).features
+    .map(f => { f.properties.a2 = NUM2A2[f.id] || NAME2A2[f.properties.name]; return f; })
+    .filter(f => f.properties.a2 && f.properties.a2 !== "AQ");
+  gLand.selectAll("path").data(countries).join("path")
+    .attr("class","country")
+    .classed("sel", d => selected && d.properties.a2 === selected.properties.a2)
+    .on("click", (e, d) => pick(d, false))
+    .selectAll("title").data(d => [d]).join("title").text(d => koName(d.properties.a2));
+  if (selected) selected = countries.find(d => d.properties.a2 === selected.properties.a2) || selected;
+  render();
+}
+let hiLoaded = false;
+function loadHiRes(){
+  if (hiLoaded) return; hiLoaded = true;
+  fetch(ATLAS + "countries-50m.json").then(r => r.json()).then(setCountries).catch(() => { hiLoaded = false; });
+}
+fetch(ATLAS + "countries-110m.json").then(r => r.json()).then(w => {
+  // 처음엔 한국 쪽을 보여 주기
+  proj.rotate([-127, -20]);
+  size();
+  setCountries(w);
+});
+addEventListener("resize", size);
+
+// 방송 목록
+const list = document.getElementById("list");
+const needHttps = location.protocol === "https:";
+let stations = [], current = null, loadToken = 0;
+
+async function loadStations(a2, autoplay){
+  const tok = ++loadToken;
+  document.getElementById("cname").textContent = koName(a2);
+  document.getElementById("ccount").textContent = "";
+  list.innerHTML = '<div class="empty">방송을 찾는 중…</div>';
+  try{
+    let data = await api(`/json/stations/search?countrycode=${a2}&hidebroken=true&order=clickcount&reverse=true&limit=80`);
+    if (tok !== loadToken) return;
+    data = data.filter(s => s.url_resolved && s.hls !== 1 && (!needHttps || s.url_resolved.startsWith("https://")));
+    const seen = new Set();
+    stations = data.filter(s => { const k = s.name.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
+    document.getElementById("ccount").textContent = stations.length ? `방송 ${stations.length}개` : "";
+    if (!stations.length){
+      list.innerHTML = '<div class="empty">이 나라는 지금 들을 수 있는 방송이 등록돼 있지 않아요. 다른 나라를 눌러 보세요.</div>';
+      if (autoplay) setTimeout(randomTrip, 900);
+      return;
+    }
+    list.innerHTML = "";
+    stations.forEach((s, i) => {
+      const el = document.createElement("div");
+      el.className = "st"; el.dataset.i = i; el.dataset.u = s.stationuuid;
+      const tags = (s.tags || "").split(",").filter(Boolean).slice(0, 3).join(" · ");
+      const where = [s.state, s.language].filter(Boolean).join(" · ");
+      el.innerHTML = `${s.favicon ? `<img loading="lazy" alt="">` : `<div class="ph">📻</div>`}
+        <div class="t"><div class="n"></div><div class="g"></div></div>
+        <div class="eq"><i></i><i></i><i></i></div>`;
+      if (s.favicon){ const im = el.querySelector("img"); im.src = s.favicon;
+        im.onerror = () => { const p = document.createElement("div"); p.className = "ph"; p.textContent = "📻"; im.replaceWith(p); }; }
+      el.querySelector(".n").textContent = s.name.trim();
+      el.querySelector(".g").textContent = tags || where || " ";
+      // 듣고 있는 방송을 다시 누르면 일시 정지/재생
+      el.onclick = () => (current && current.s.stationuuid === s.stationuuid) ? toggle() : play(i);
+      list.appendChild(el);
+    });
+    if (autoplay) play(0);
+  }catch(e){
+    if (tok === loadToken) list.innerHTML = '<div class="empty">라디오 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</div>';
+  }
+}
+
+// 재생
+const audio = new Audio();
+audio.preload = "none";
+const pbtn = document.getElementById("pbtn"), pname = document.getElementById("pname"), pstat = document.getElementById("pstat");
+document.getElementById("vol").oninput = e => audio.volume = +e.target.value;
+audio.volume = 0.8;
+
+let pausedAt = 0;
+const infoText = () => { const s = current.s;
+  return `${current.country}${s.codec ? " · " + s.codec : ""}${s.bitrate ? " " + s.bitrate + "kbps" : ""}`; };
+
+function mark(){
+  const uid = current && current.s.stationuuid;
+  list.querySelectorAll(".st").forEach(el => el.classList.toggle("on", el.dataset.u === uid && !audio.paused));
+  pbtn.textContent = audio.paused ? "▶" : "⏸";
+  pbtn.setAttribute("aria-label", audio.paused ? "재생" : "일시 정지");
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
+}
+async function play(i, tries = 0){
+  const s = stations[i]; if (!s) return;
+  current = { i, s, country: document.getElementById("cname").textContent };
+  pname.textContent = s.name.trim();
+  pstat.textContent = `${current.country} · 연결 중…`;
+  pbtn.disabled = false;
+  audio.src = s.url_resolved;
+  try{
+    await audio.play();
+    pstat.textContent = infoText();
+    setMediaSession();
+    api(`/json/url/${s.stationuuid}`).catch(() => {}); // 재생 횟수 기록 (Radio Browser 이용 예절)
+  }catch(e){
+    if (tries < 3 && stations[i + 1]){
+      pstat.textContent = "이 방송은 안 열려서 다음 방송으로 넘어가요…";
+      return play(i + 1, tries + 1);
+    }
+    pstat.textContent = "재생하지 못했어요. 다른 방송을 눌러 보세요.";
+  }
+  mark();
+}
+function pause(){
+  if (!current || audio.paused) return;
+  audio.pause(); pausedAt = Date.now();
+  pstat.textContent = "일시 정지 · " + current.country;
+  mark();
+}
+async function resume(){
+  if (!current) return;
+  // 오래 멈췄으면 지금 방송으로 다시 연결 (라디오는 생방송이라)
+  if (Date.now() - pausedAt > 20000 || !audio.getAttribute("src")){
+    pstat.textContent = `${current.country} · 다시 연결 중…`;
+    audio.src = current.s.url_resolved;
+  }
+  try{ await audio.play(); pstat.textContent = infoText(); }
+  catch(e){ pstat.textContent = "다시 틀지 못했어요. 방송을 한 번 더 눌러 보세요."; }
+  mark();
+}
+function toggle(){ audio.paused ? resume() : pause(); }
+pbtn.onclick = toggle;
+// 스페이스바로도 일시 정지
+addEventListener("keydown", e => { if (e.code === "Space" && current){ e.preventDefault(); toggle(); } });
+
+// 휴대폰 잠금화면·이어폰 버튼으로 일시 정지/재생
+function setMediaSession(){
+  if (!("mediaSession" in navigator)) return;
+  try{
+    navigator.mediaSession.metadata = new MediaMetadata({ title: current.s.name.trim(), artist: current.country, album: "지구본 라디오" });
+    navigator.mediaSession.setActionHandler("play", resume);
+    navigator.mediaSession.setActionHandler("pause", pause);
+    navigator.mediaSession.setActionHandler("stop", pause);
+  }catch(e){}
+}
+
+audio.onerror = () => { if (current && audio.getAttribute("src") && !audio.paused) { pstat.textContent = "방송이 끊겼어요. 다른 방송을 눌러 보세요."; } mark(); };
+audio.onplaying = mark;
+audio.onpause = mark;
+
+// 🎲 아무 데나
+function randomTrip(){
+  if (!countries.length) return;
+  pick(countries[Math.floor(Math.random() * countries.length)], true);
+}
+document.getElementById("random").onclick = randomTrip;
+
+// 앱으로 설치 (PWA)
+if ("serviceWorker" in navigator && location.protocol === "https:"){
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+let installEvt = null;
+const ibtn = document.getElementById("install");
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; ibtn.style.display = "block"; });
+ibtn.onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; ibtn.style.display = "none"; };
+addEventListener("appinstalled", () => { ibtn.style.display = "none"; });
+</script>
+</body>
+</html>
