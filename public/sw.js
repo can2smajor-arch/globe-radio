@@ -1,6 +1,6 @@
 // 지구본 라디오 서비스 워커
 // 앱 화면과 지도는 저장해 두고 빠르게 열고, 방송 목록과 라디오 소리는 항상 인터넷에서 새로 받음
-const CACHE = "globe-radio-v1";
+const CACHE = "globe-radio-v2";
 const SHELL = [
   "./",
   "./index.html",

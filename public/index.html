@@ -291,7 +291,18 @@ async function loadStations(a2, autoplay){
   try{
     let data = await api(`/json/stations/search?countrycode=${a2}&hidebroken=true&order=clickcount&reverse=true&limit=80`);
     if (tok !== loadToken) return;
-    data = data.filter(s => s.url_resolved && s.hls !== 1 && (!needHttps || s.url_resolved.startsWith("https://")));
+    // https 주소가 있으면 그대로, http뿐이면 https로 바꿔서 시도 (안 열리면 재생할 때 다음 방송으로 넘어감)
+    data = data.filter(s => s.url_resolved && s.hls !== 1).map(s => {
+      let u = s.url_resolved;
+      if (needHttps && !u.startsWith("https://")){
+        if (s.url && s.url.startsWith("https://")) u = s.url;
+        else if (u.startsWith("http://")) { u = "https://" + u.slice(7); s.guess = true; }
+        else return null;
+      }
+      s.play = u; return s;
+    }).filter(Boolean);
+    // 원래 https인 방송을 앞에, 바꿔 본 방송은 뒤에
+    data.sort((a, b) => (a.guess ? 1 : 0) - (b.guess ? 1 : 0));
     const seen = new Set();
     stations = data.filter(s => { const k = s.name.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
     document.getElementById("ccount").textContent = stations.length ? `방송 ${stations.length}개` : "";
@@ -347,14 +358,23 @@ async function play(i, tries = 0){
   pname.textContent = s.name.trim();
   pstat.textContent = `${current.country} · 연결 중…`;
   pbtn.disabled = false;
-  audio.src = s.url_resolved;
+  audio.src = s.play;
   try{
-    await audio.play();
+    // 안 열리는 방송이 한없이 '연결 중'에 멈추지 않도록 8초 제한
+    await Promise.race([audio.play(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000))]);
+    if (current.s !== s) return;
     pstat.textContent = infoText();
     setMediaSession();
     api(`/json/url/${s.stationuuid}`).catch(() => {}); // 재생 횟수 기록 (Radio Browser 이용 예절)
   }catch(e){
-    if (tries < 3 && stations[i + 1]){
+    if (current.s !== s) return; // 그 사이 다른 방송을 눌렀으면 무시
+    if (e.name === "NotAllowedError"){
+      // 휴대폰이 자동 재생을 막은 경우: 방송은 괜찮으니 ▶를 누르게 안내
+      audio.pause(); pausedAt = 0;
+      pstat.textContent = "▶ 버튼을 누르면 소리가 나와요";
+      mark(); return;
+    }
+    if (tries < 5 && stations[i + 1]){
       pstat.textContent = "이 방송은 안 열려서 다음 방송으로 넘어가요…";
       return play(i + 1, tries + 1);
     }
@@ -373,9 +393,9 @@ async function resume(){
   // 오래 멈췄으면 지금 방송으로 다시 연결 (라디오는 생방송이라)
   if (Date.now() - pausedAt > 20000 || !audio.getAttribute("src")){
     pstat.textContent = `${current.country} · 다시 연결 중…`;
-    audio.src = current.s.url_resolved;
+    audio.src = current.s.play;
   }
-  try{ await audio.play(); pstat.textContent = infoText(); }
+  try{ await audio.play(); pstat.textContent = infoText(); setMediaSession(); }
   catch(e){ pstat.textContent = "다시 틀지 못했어요. 방송을 한 번 더 눌러 보세요."; }
   mark();
 }
@@ -404,7 +424,17 @@ function randomTrip(){
   if (!countries.length) return;
   pick(countries[Math.floor(Math.random() * countries.length)], true);
 }
-document.getElementById("random").onclick = randomTrip;
+// 아이폰은 버튼을 누른 그 순간에만 소리를 허락함 → 누르자마자 무음으로 한 번 열어 두기
+const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+let unlocked = false;
+function unlockAudio(){
+  if (unlocked || current) return;
+  unlocked = true;
+  audio.src = SILENT;
+  audio.play().catch(() => { unlocked = false; });
+}
+document.getElementById("random").onclick = () => { unlockAudio(); randomTrip(); };
+svg.node().addEventListener("click", unlockAudio);
 
 // 앱으로 설치 (PWA)
 if ("serviceWorker" in navigator && location.protocol === "https:"){
